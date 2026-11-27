@@ -1,7 +1,6 @@
 # Romulo [BETA]
-================================================================================
+
 RÓMULO - ASISTENTE VIRTUAL Y EJECUTIVO POR VOZ
-================================================================================
 
 Rómulo es un asistente virtual interactivo por voz desarrollado en HTML,
 Tailwind CSS y JavaScript puro (sin backend obligatorio), con interfaz visual
