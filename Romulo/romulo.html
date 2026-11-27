@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rómulo - Asistente Virtual y Ejecutivo</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23050000'/%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%23e50914' stroke-width='2' stroke-opacity='0.5'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23e50914'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        romuloRed: '#e50914',
+                        romuloDark: '#050000',
+                        romuloCyan: '#00f5ff',
+                        romuloGreen: '#00ff88',
+                        romuloYellow: '#ffff00',
+                        romuloPurple: '#a855f7'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #050000;
+            background-image: radial-gradient(circle at center, #150505 0%, #050000 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        #main-interface {
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .exec-mode #main-interface {
+            transform: translateX(28vw) scale(0.8);
+        }
+        @media (max-width: 768px) {
+            .exec-mode #main-interface {
+                transform: translateX(100vw) scale(0.8);
+            }
+        }
+        .romulo-core {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transform: scale(0.8);
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @media (min-width: 768px) {
+            .romulo-core {
+                transform: scale(1);
+            }
+        }
+        .exec-mode .romulo-core {
+            transform: scale(0.6) translateY(-18vh);
+        }
+        .core-ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid rgba(229, 9, 20, 0.3);
+            transition: transform 0.05s linear, opacity 0.05s linear, border-color 0.3s;
+        }
+        .core-center {
+            width: 80px;
+            height: 80px;
+            background: #e50914;
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(229, 9, 20, 0.8);
+            transition: transform 0.05s linear, box-shadow 0.05s linear, background 0.3s;
+            z-index: 10;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #e50914;
+            border-radius: 4px;
+            transition: background 0.3s;
+        }
+
+        .ai-mode .core-ring { border: 2px solid rgba(0, 245, 255, 0.3); }
+        .ai-mode .core-center { background: #00f5ff; box-shadow: 0 0 40px rgba(0, 245, 255, 0.8); }
+        .ai-mode .custom-scrollbar::-webkit-scrollbar-thumb { background: #00f5ff; }
+
+        .music-mode .core-ring { border: 2px solid rgba(0, 255, 136, 0.3); }
+        .music-mode .core-center { background: #00ff88; box-shadow: 0 0 40px rgba(0, 255, 136, 0.8); }
+        .music-mode .custom-scrollbar::-webkit-scrollbar-thumb { background: #00ff88; }
+        .music-mode #mode-indicator { color: #00ff88 !important; }
+
+        .exec-mode .core-ring { border: 2px solid rgba(255, 255, 0, 0.3); }
+        .exec-mode .core-center { background: #ffff00; box-shadow: 0 0 40px rgba(255, 255, 0, 0.8); }
+        .exec-mode .custom-scrollbar::-webkit-scrollbar-thumb { background: #ffff00; }
+        .exec-mode #mode-indicator { color: #ffff00 !important; }
+
+        .dual-mode .core-ring { border: 2px solid rgba(168, 85, 247, 0.3); }
+        .dual-mode .core-center { background: #a855f7; box-shadow: 0 0 40px rgba(168, 85, 247, 0.8); }
+        .dual-mode .custom-scrollbar::-webkit-scrollbar-thumb { background: #a855f7; }
+        .dual-mode #mode-indicator { color: #a855f7 !important; }
+
+        .prose-invert h1, .prose-invert h2, .prose-invert h3, .prose-invert strong { color: #ffffff; }
+        .prose-invert a { color: #00f5ff; }
+        .prose-invert code {
+            color: #e50914;
+            background: rgba(255,255,255,0.1);
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+        .prose-invert pre {
+            background: #111;
+            padding: 10px;
+            border-radius: 6px;
+            overflow-x: auto;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .prose-invert table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+        }
+        .prose-invert th, .prose-invert td {
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 8px;
+            text-align: left;
+        }
+
+        .draggable-window {
+            position: absolute;
+            background: rgba(10, 0, 0, 0.96);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 0, 0.4);
+            box-shadow: 0 0 40px rgba(255, 255, 0, 0.15);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 100;
+            user-select: text;
+        }
+        .window-header {
+            height: 40px;
+            background: rgba(255, 255, 0, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 0, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            cursor: move;
+            flex-shrink: 0;
+            user-select: none;
+        }
+        .cal-day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .cal-day:hover:not(.empty) { background: rgba(255,255,0,0.1); border-color: rgba(255,255,0,0.3); }
+        .cal-day.active { background: rgba(255,255,0,0.2); border-color: #ffff00; color: #ffff00; font-weight: bold; }
+        .cal-day.has-events::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            width: 4px;
+            height: 4px;
+            background: #ffff00;
+            border-radius: 50%;
+        }
+        .cal-select {
+            background: #050000;
+            border: 1px solid rgba(255,255,0,0.3);
+            color: #ffff00;
+            font-family: monospace;
+            padding: 2px 5px;
+            outline: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <!-- Top-Left: Rómulo User Profile & Commands Trigger -->
+    <div id="top-left-bar" class="absolute top-6 left-6 md:top-8 md:left-8 flex items-center gap-3 z-50">
+        <div id="user-badge" class="flex items-center gap-2 bg-[#0a0000]/80 border border-white/15 px-3 py-1.5 rounded-full backdrop-blur-md">
+            <i class="fa fa-user-circle text-[#e50914] text-xs"></i>
+            <span id="user-name-display" class="font-mono text-[9px] md:text-[10px] tracking-widest text-white/70 uppercase">SIN IDENTIFICAR</span>
+            <button id="btn-edit-name" class="text-white/40 hover:text-white transition-colors ml-1 outline-none" title="Cambiar nombre">
+                <i class="fa fa-pen text-[9px]"></i>
+            </button>
+        </div>
+        <button id="btn-open-commands" class="bg-[#0a0000]/80 border border-white/15 hover:border-white/40 text-white/60 hover:text-white px-3 py-1.5 rounded-full font-mono text-[9px] md:text-[10px] tracking-widest transition-colors outline-none flex items-center gap-1.5" title="Matriz de Comandos">
+            <i class="fa fa-terminal text-[10px]"></i>
+            <span class="hidden sm:inline">COMANDOS</span>
+        </button>
+    </div>
+
+    <!-- Telemetry Panel (Solo visible si se desbloquea el Modo IA en código) -->
+    <div id="telemetry-panel" class="hidden absolute top-20 md:top-8 left-1/2 transform -translate-x-1/2 flex items-center gap-4 md:gap-6 bg-[#0a0000]/90 border border-[#00f5ff]/30 px-4 md:px-6 py-2 rounded-full backdrop-blur-md z-50 shadow-[0_0_20px_rgba(0,245,255,0.15)] transition-all duration-500 opacity-0 translate-y-[-20px] w-[90vw] md:w-auto justify-center">
+        <div class="text-[#00f5ff] font-mono text-[8px] md:text-[10px] tracking-widest flex items-center gap-1 md:gap-2">
+            <i class="fa fa-server"></i> REQS: <span id="tel-reqs" class="font-bold text-white">0</span>
+        </div>
+        <div class="w-[1px] h-4 bg-[#00f5ff]/30"></div>
+        <div class="text-[#00f5ff] font-mono text-[8px] md:text-[10px] tracking-widest flex items-center gap-1 md:gap-2">
+            <i class="fa fa-microchip"></i> TOKENS: <span id="tel-tokens" class="font-bold text-white">0</span>
+        </div>
+        <div class="w-[1px] h-4 bg-[#00f5ff]/30"></div>
+        <div class="text-[#00f5ff] font-mono text-[8px] md:text-[10px] tracking-widest flex items-center gap-1 md:gap-2">
+            <i class="fa fa-wallet"></i> GASTO: $<span id="tel-cost" class="font-bold text-white">0.00000</span>
+        </div>
+    </div>
+
+    <!-- Dual Call Floating Bar (Visible para Anfitrión e Invitado durante Sesión Dual) -->
+    <div id="dual-call-bar" class="hidden absolute top-20 md:top-8 left-1/2 transform -translate-x-1/2 flex items-center gap-3 md:gap-4 bg-[#0a0000]/95 border border-purple-500/50 px-4 py-2 rounded-full backdrop-blur-xl z-50 shadow-[0_0_25px_rgba(168,85,247,0.3)] max-w-[95vw]">
+        <span class="w-2 h-2 rounded-full bg-purple-500 animate-ping shrink-0"></span>
+        <div class="flex flex-col">
+            <span id="dual-call-status" class="text-purple-300 font-mono text-[9px] md:text-[10px] font-bold tracking-widest uppercase">LLAMADA DUAL: CONECTANDO...</span>
+            <span id="dual-participants" class="text-white/60 font-mono text-[8px] md:text-[9px] truncate max-w-[180px] md:max-w-[260px]">Esperando participante...</span>
+        </div>
+        <div class="w-[1px] h-5 bg-purple-500/30"></div>
+        <span id="dual-call-timer" class="text-white font-mono text-[10px] md:text-xs font-bold tracking-wider">00:00</span>
+        <button id="btn-dual-mute" class="bg-purple-900/40 hover:bg-purple-600 text-purple-200 border border-purple-500/40 rounded-full w-7 h-7 flex items-center justify-center transition-colors outline-none" title="Silenciar / Activar micrófono">
+            <i id="dual-mute-icon" class="fa fa-microphone text-xs"></i>
+        </button>
+        <button id="btn-dual-hangup" class="bg-red-900/50 hover:bg-red-600 text-red-200 border border-red-500/50 rounded-full w-7 h-7 flex items-center justify-center transition-colors outline-none" title="Colgar llamada dual">
+            <i class="fa fa-phone-slash text-xs"></i>
+        </button>
+    </div>
+
+    <!-- Top-Right Controls -->
+    <div id="top-right-controls" class="absolute top-6 right-6 md:top-8 md:right-8 flex items-center gap-3 md:gap-5 z-50">
+        <button id="btn-dual-connect" class="text-gray-600 hover:text-purple-500 transition-colors outline-none cursor-pointer" title="Sesión Dual (Llamada para 2 personas con Rómulo)">
+            <i id="dual-status-icon" class="fa fa-headset text-lg md:text-xl transition-colors duration-300"></i>
+        </button>
+        <div class="w-[1px] h-4 bg-white/10"></div>
+        <button id="btn-ai-connect" class="relative text-gray-600 hover:text-[#00f5ff] transition-colors outline-none cursor-pointer" title="Modo IA (Bloqueado - Ver romulo.js para desbloquear)">
+            <i id="ai-status-icon" class="fa fa-brain text-lg md:text-xl transition-colors duration-300 opacity-60"></i>
+            <i id="ai-lock-badge" class="fa fa-lock text-[8px] text-amber-400 absolute -bottom-1 -right-1.5"></i>
+        </button>
+        <div class="w-[1px] h-4 bg-white/10"></div>
+        <button id="btn-exec-connect" class="text-gray-600 hover:text-[#ffff00] transition-colors outline-none cursor-pointer" title="Modo Asistente Ejecutivo">
+            <i id="exec-status-icon" class="fa fa-briefcase text-lg md:text-xl transition-colors duration-300"></i>
+        </button>
+        <div class="w-[1px] h-4 bg-white/10"></div>
+        <button id="btn-spotify-connect" class="text-gray-600 hover:text-[#00ff88] transition-colors outline-none cursor-pointer" title="Enlazar Spotify Premium">
+            <i id="spotify-status-icon" class="fab fa-spotify text-lg md:text-xl transition-colors duration-300"></i>
+        </button>
+        <div class="w-[1px] h-4 bg-white/10"></div>
+        <div class="flex items-center gap-3">
+            <div id="mic-status" class="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-red-900 animate-pulse transition-colors duration-300"></div>
+            <span id="mic-text" class="font-mono text-[8px] md:text-[10px] text-white/50 tracking-widest hidden sm:inline">SISTEMA EN ESPERA</span>
+        </div>
+    </div>
+
+    <!-- Main Core Interface -->
+    <div id="main-interface">
+        <div class="romulo-core" id="visualizer-container">
+            <div class="core-ring" id="ring-1" style="width: 120px; height: 120px;"></div>
+            <div class="core-ring" id="ring-2" style="width: 180px; height: 180px; opacity: 0.6;"></div>
+            <div class="core-ring" id="ring-3" style="width: 250px; height: 250px; opacity: 0.3;"></div>
+            <div class="core-center" id="romulo-orb"></div>
+        </div>
+
+        <div class="absolute bottom-8 md:bottom-12 flex flex-col items-center gap-2 w-full px-4">
+            <canvas id="mini-visualizer" width="120" height="25" class="mb-1 transition-transform duration-500"></canvas>
+            <div class="font-light tracking-[0.2em] md:tracking-[0.4em] text-white/40 text-[10px] md:text-xs text-center uppercase transition-colors duration-300" id="subtitle-text">
+                RÓMULO <span class="text-[#e50914] font-bold transition-colors duration-300" id="mode-indicator">ONLINE</span>
+            </div>
+            <div id="transcript-pill" class="hidden max-w-[90vw] md:max-w-lg px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-white/70 truncate text-center"></div>
+            <div id="status-instruction" class="text-[8px] md:text-[9px] font-mono text-white/25 tracking-widest text-center transition-colors duration-300">PULSE LA ESFERA PARA INICIAR PROTOCOLO DE AUDIO</div>
+        </div>
+    </div>
+
+    <!-- Executive Mode Dock -->
+    <div id="exec-dock" class="hidden fixed left-3 md:left-6 top-1/2 transform -translate-y-1/2 bg-[#0a0000]/90 border border-[#ffff00]/30 rounded-2xl p-2.5 md:p-3 flex flex-col items-center gap-4 backdrop-blur-md shadow-[0_0_20px_rgba(255,255,0,0.1)] z-40 max-h-[80vh] overflow-y-auto custom-scrollbar">
+        <button id="btn-open-calendar" class="text-[#ffff00]/60 hover:text-[#ffff00] transition-colors outline-none flex flex-col items-center gap-1 group" title="Agenda y Calendario">
+            <i class="fa fa-calendar-alt text-lg group-hover:scale-110 transition-transform"></i>
+            <span class="text-[7px] font-mono tracking-widest">AGENDA</span>
+        </button>
+        <div class="w-6 h-[1px] bg-white/10 mx-auto"></div>
+        <button id="btn-open-tasks" class="text-[#ffff00]/60 hover:text-[#ffff00] transition-colors outline-none flex flex-col items-center gap-1 group" title="Gestor de Tareas">
+            <i class="fa fa-tasks text-lg group-hover:scale-110 transition-transform"></i>
+            <span class="text-[7px] font-mono tracking-widest">TAREAS</span>
+        </button>
+        <div class="w-6 h-[1px] bg-white/10 mx-auto"></div>
+        <button id="btn-open-notes" class="text-[#ffff00]/60 hover:text-[#ffff00] transition-colors outline-none flex flex-col items-center gap-1 group" title="Bloc de Notas y Actas">
+            <i class="fa fa-sticky-note text-lg group-hover:scale-110 transition-transform"></i>
+            <span class="text-[7px] font-mono tracking-widest">NOTAS</span>
+        </button>
+        <div class="w-6 h-[1px] bg-white/10 mx-auto"></div>
+        <button id="btn-open-reminders" class="text-[#ffff00]/60 hover:text-[#ffff00] transition-colors outline-none flex flex-col items-center gap-1 group" title="Recordatorios por Voz">
+            <i class="fa fa-bell text-lg group-hover:scale-110 transition-transform"></i>
+            <span class="text-[7px] font-mono tracking-widest">AVISOS</span>
+        </button>
+        <div class="w-6 h-[1px] bg-white/10 mx-auto"></div>
+        <button id="btn-open-focus" class="text-[#ffff00]/60 hover:text-[#ffff00] transition-colors outline-none flex flex-col items-center gap-1 group" title="Temporizador Focus / Pomodoro">
+            <i class="fa fa-stopwatch text-lg group-hover:scale-110 transition-transform"></i>
+            <span class="text-[7px] font-mono tracking-widest">FOCUS</span>
+        </button>
+        <div class="w-6 h-[1px] bg-white/10 mx-auto"></div>
+        <button id="btn-open-contacts" class="text-[#ffff00]/60 hover:text-[#ffff00] transition-colors outline-none flex flex-col items-center gap-1 group" title="Directorio de Contactos y Correos">
+            <i class="fa fa-address-book text-lg group-hover:scale-110 transition-transform"></i>
+            <span class="text-[7px] font-mono tracking-widest">CONTACTOS</span>
+        </button>
+        <div class="w-6 h-[1px] bg-white/10 mx-auto"></div>
+        <button id="btn-exec-briefing" class="text-[#ffff00]/60 hover:text-[#ffff00] transition-colors outline-none flex flex-col items-center gap-1 group" title="Resumen Ejecutivo del Día">
+            <i class="fa fa-clipboard-list text-lg group-hover:scale-110 transition-transform"></i>
+            <span class="text-[7px] font-mono tracking-widest">RESUMEN</span>
+        </button>
+    </div>
+
+    <!-- Calendar Window -->
+    <div id="calendar-window" class="draggable-window hidden w-[95vw] md:w-[600px] h-[82vh] md:h-[560px]" style="top: 10%; left: 50%; transform: translateX(-50%);">
+        <div class="window-header" id="calendar-header">
+            <span class="text-[#ffff00] font-mono text-[10px] tracking-widest font-bold"><i class="fa fa-calendar-alt mr-2"></i>RÓMULO AGENDA PRO</span>
+            <div class="flex items-center gap-3">
+                <button id="cal-today-btn" class="text-[9px] font-mono bg-[#ffff00]/10 border border-[#ffff00]/40 text-[#ffff00] px-2 py-0.5 rounded hover:bg-[#ffff00] hover:text-black transition-colors">HOY</button>
+                <button id="close-calendar-btn" class="text-gray-500 hover:text-[#ffff00] outline-none"><i class="fa fa-times"></i></button>
+            </div>
+        </div>
+        <div class="p-4 md:p-6 flex-1 flex flex-col min-h-0 bg-[#050000]">
+            <div class="flex justify-between items-center mb-4 border-b border-[#ffff00]/20 pb-3">
+                <button id="cal-prev" class="text-[#ffff00]/50 hover:text-[#ffff00] outline-none px-2 text-lg"><i class="fa fa-chevron-left"></i></button>
+                <div class="flex gap-2">
+                    <select id="cal-month-select" class="cal-select text-xs md:text-sm"></select>
+                    <select id="cal-year-select" class="cal-select text-xs md:text-sm"></select>
+                </div>
+                <button id="cal-next" class="text-[#ffff00]/50 hover:text-[#ffff00] outline-none px-2 text-lg"><i class="fa fa-chevron-right"></i></button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 md:gap-2 text-center font-mono text-[10px] md:text-xs text-gray-500 mb-1">
+                <div>LUN</div><div>MAR</div><div>MIÉ</div><div>JUE</div><div>VIE</div><div>SÁB</div><div>DOM</div>
+            </div>
+            <div id="cal-grid" class="grid grid-cols-7 gap-1 md:gap-2 text-center font-mono text-xs md:text-sm text-gray-300 mb-3 flex-shrink-0">
+            </div>
+            <div class="border-t border-[#ffff00]/20 pt-3 flex-1 flex flex-col min-h-0">
+                <h4 class="text-[#ffff00] font-mono text-[10px] md:text-xs tracking-widest mb-2 flex justify-between items-center" id="cal-selected-date-text">
+                    <span>SELECCIONA UN DÍA</span>
+                </h4>
+                <div id="cal-events-list" class="flex-1 overflow-y-auto custom-scrollbar space-y-2 mb-3">
+                </div>
+                <div class="flex gap-2 shrink-0">
+                    <input type="time" id="cal-new-time" class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded w-24 outline-none focus:border-[#ffff00]">
+                    <input type="text" id="cal-new-title" placeholder="Título de la nueva cita..." class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded flex-1 outline-none focus:border-[#ffff00]">
+                    <button id="cal-add-btn" class="bg-[#ffff00]/10 text-[#ffff00] border border-[#ffff00]/50 px-4 rounded hover:bg-[#ffff00] hover:text-[#050000] transition-colors"><i class="fa fa-plus"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tasks (To-Do) Window -->
+    <div id="tasks-window" class="draggable-window hidden w-[92vw] md:w-[440px] h-[70vh] md:h-[480px]" style="top: 15%; left: 14%;">
+        <div class="window-header" id="tasks-header">
+            <span class="text-[#ffff00] font-mono text-[10px] tracking-widest font-bold"><i class="fa fa-tasks mr-2"></i>GESTOR DE TAREAS</span>
+            <button id="close-tasks-btn" class="text-gray-500 hover:text-[#ffff00] outline-none"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="p-4 flex-1 flex flex-col min-h-0 bg-[#050000]">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-[#ffff00]/20">
+                <div class="flex gap-2">
+                    <button id="task-filter-pending" class="text-[10px] font-mono px-2.5 py-1 rounded bg-[#ffff00]/20 text-[#ffff00] border border-[#ffff00]/50">PENDIENTES</button>
+                    <button id="task-filter-all" class="text-[10px] font-mono px-2.5 py-1 rounded bg-transparent text-gray-400 border border-white/10 hover:text-white">TODAS</button>
+                </div>
+                <button id="task-clear-done-btn" class="text-[9px] font-mono text-red-400/70 hover:text-red-400">LIMPIAR COMPLETADAS</button>
+            </div>
+            <div id="tasks-list" class="flex-1 overflow-y-auto custom-scrollbar space-y-2 mb-3"></div>
+            <div class="flex gap-2 shrink-0">
+                <select id="task-new-priority" class="bg-[#0a0000] border border-[#ffff00]/30 text-[#ffff00] font-mono text-xs p-2 rounded outline-none">
+                    <option value="alta">ALTA</option>
+                    <option value="media" selected>MEDIA</option>
+                    <option value="baja">BAJA</option>
+                </select>
+                <input type="text" id="task-new-title" placeholder="Nueva tarea de oficina..." class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded flex-1 outline-none focus:border-[#ffff00]">
+                <button id="task-add-btn" class="bg-[#ffff00]/10 text-[#ffff00] border border-[#ffff00]/50 px-3 rounded hover:bg-[#ffff00] hover:text-[#050000] transition-colors"><i class="fa fa-plus"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes Window -->
+    <div id="notes-window" class="draggable-window hidden w-[90vw] md:w-[360px] h-[420px]" style="top: 18%; left: 10%;">
+        <div class="window-header" id="notes-header">
+            <span class="text-[#ffff00] font-mono text-[10px] tracking-widest font-bold"><i class="fa fa-sticky-note mr-2"></i>BLOC DE NOTAS Y ACTAS</span>
+            <button id="close-notes-btn" class="text-gray-500 hover:text-[#ffff00] outline-none"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="flex items-center justify-between px-3 py-2 bg-[#0a0000] border-b border-[#ffff00]/20 text-[9px] font-mono">
+            <button id="btn-notes-timestamp" class="text-[#ffff00]/70 hover:text-[#ffff00]" title="Insertar fecha y hora">+ FECHA</button>
+            <button id="btn-notes-copy" class="text-[#ffff00]/70 hover:text-[#ffff00]" title="Copiar notas"><i class="fa fa-copy mr-1"></i>COPIAR</button>
+            <button id="btn-notes-export" class="text-[#ffff00]/70 hover:text-[#ffff00]" title="Descargar como .txt"><i class="fa fa-download mr-1"></i>EXPORTAR</button>
+            <button id="btn-notes-clear" class="text-red-400/70 hover:text-red-400" title="Vaciar notas">BORRAR</button>
+        </div>
+        <div class="flex-1 bg-[#050000] p-0 min-h-0">
+            <textarea id="notes-textarea" class="w-full h-full bg-transparent border-none text-gray-300 font-mono text-xs p-4 outline-none resize-none custom-scrollbar" placeholder="Escriba aquí sus anotaciones o dicte con 'Rómulo anota esto: ...'"></textarea>
+        </div>
+    </div>
+
+    <!-- Reminders Window -->
+    <div id="reminders-window" class="draggable-window hidden w-[90vw] md:w-[380px] h-[380px]" style="top: 22%; left: 22%;">
+        <div class="window-header" id="reminders-header">
+            <span class="text-[#ffff00] font-mono text-[10px] tracking-widest font-bold"><i class="fa fa-bell mr-2"></i>RECORDATORIOS ACTIVOS</span>
+            <button id="close-reminders-btn" class="text-gray-500 hover:text-[#ffff00] outline-none"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="p-4 flex-1 flex flex-col min-h-0 bg-[#050000]">
+            <div id="reminders-list" class="flex-1 overflow-y-auto custom-scrollbar space-y-2 mb-3"></div>
+            <div class="flex gap-2 shrink-0">
+                <input type="time" id="rem-new-time" class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded w-24 outline-none focus:border-[#ffff00]">
+                <input type="text" id="rem-new-title" placeholder="Recordatorio..." class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded flex-1 outline-none focus:border-[#ffff00]">
+                <button id="rem-add-btn" class="bg-[#ffff00]/10 text-[#ffff00] border border-[#ffff00]/50 px-3 rounded hover:bg-[#ffff00] hover:text-[#050000] transition-colors"><i class="fa fa-plus"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Focus / Pomodoro Window -->
+    <div id="focus-window" class="draggable-window hidden w-[290px] h-[250px]" style="top: 20%; right: 10%;">
+        <div class="window-header" id="focus-header">
+            <span class="text-[#ffff00] font-mono text-[10px] tracking-widest font-bold"><i class="fa fa-stopwatch mr-2"></i>PROTOCOLO FOCUS</span>
+            <button id="close-focus-btn" class="text-gray-500 hover:text-[#ffff00] outline-none"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="flex-1 bg-[#050000] flex flex-col items-center justify-center p-4">
+            <div id="focus-phase" class="text-[9px] font-mono tracking-widest text-[#ffff00]/70 mb-1 uppercase">SESIÓN DE TRABAJO</div>
+            <div id="focus-timer" class="text-5xl font-mono text-[#ffff00] font-bold mb-3 tracking-widest drop-shadow-[0_0_10px_rgba(255,255,0,0.5)]">25:00</div>
+            <div class="flex gap-2 mb-3">
+                <button id="btn-focus-15" class="text-[9px] font-mono border border-[#ffff00]/30 text-[#ffff00]/80 px-2 py-0.5 rounded hover:bg-[#ffff00]/20">15M</button>
+                <button id="btn-focus-25" class="text-[9px] font-mono border border-[#ffff00]/50 bg-[#ffff00]/15 text-[#ffff00] px-2 py-0.5 rounded hover:bg-[#ffff00]/20">25M</button>
+                <button id="btn-focus-45" class="text-[9px] font-mono border border-[#ffff00]/30 text-[#ffff00]/80 px-2 py-0.5 rounded hover:bg-[#ffff00]/20">45M</button>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-focus-start" class="bg-[#ffff00]/10 border border-[#ffff00]/50 text-[#ffff00] px-3 py-1 rounded text-[10px] font-mono hover:bg-[#ffff00] hover:text-black transition-colors">INICIAR</button>
+                <button id="btn-focus-pause" class="bg-amber-900/20 border border-amber-500/50 text-amber-400 px-3 py-1 rounded text-[10px] font-mono hover:bg-amber-500 hover:text-black transition-colors">PAUSAR</button>
+                <button id="btn-focus-stop" class="bg-red-900/20 border border-red-500/50 text-red-500 px-3 py-1 rounded text-[10px] font-mono hover:bg-red-500 hover:text-white transition-colors">REINICIAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contacts Window -->
+    <div id="contacts-window" class="draggable-window hidden w-[92vw] md:w-[460px] h-[75vh] md:h-[500px]" style="top: 14%; right: 12%;">
+        <div class="window-header" id="contacts-header">
+            <span class="text-[#ffff00] font-mono text-[10px] tracking-widest font-bold"><i class="fa fa-address-book mr-2"></i>DIRECTORIO DE CONTACTOS</span>
+            <button id="close-contacts-btn" class="text-gray-500 hover:text-[#ffff00] outline-none"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="p-4 flex-1 flex flex-col min-h-0 bg-[#050000]">
+            <input type="text" id="contact-search" placeholder="Buscar contacto por nombre o cargo..." class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded mb-3 outline-none focus:border-[#ffff00]">
+            <div id="contacts-list" class="flex-1 overflow-y-auto custom-scrollbar space-y-2 mb-3"></div>
+            <div class="grid grid-cols-2 gap-2 shrink-0 border-t border-[#ffff00]/20 pt-3">
+                <input type="text" id="contact-new-name" placeholder="Nombre*" class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded outline-none">
+                <input type="text" id="contact-new-role" placeholder="Cargo / Empresa" class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded outline-none">
+                <input type="email" id="contact-new-email" placeholder="Email" class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded outline-none">
+                <div class="flex gap-1">
+                    <input type="text" id="contact-new-phone" placeholder="Teléfono" class="bg-[#0a0000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded flex-1 min-w-0 outline-none">
+                    <button id="contact-add-btn" class="bg-[#ffff00]/10 text-[#ffff00] border border-[#ffff00]/50 px-3 rounded hover:bg-[#ffff00] hover:text-[#050000] transition-colors"><i class="fa fa-plus"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Draft Modal -->
+    <div id="email-draft-modal" class="hidden absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-[#0a0000]/95 border border-[#ffff00]/50 rounded-lg p-5 shadow-[0_0_40px_rgba(255,255,0,0.25)] z-[9999] backdrop-blur-xl w-[95vw] md:w-[460px] flex-col">
+        <div class="flex justify-between items-center mb-3 border-b border-[#ffff00]/30 pb-2">
+            <h3 class="text-[#ffff00] font-mono tracking-widest text-xs font-bold flex items-center gap-2">
+                <i class="fa fa-envelope"></i> BORRADOR DE CORREO EJECUTIVO
+            </h3>
+            <button id="close-email-modal-btn" class="text-[#ffff00] hover:text-white font-bold cursor-pointer bg-transparent border-none outline-none">✖</button>
+        </div>
+        <div class="space-y-2 mb-4">
+            <input type="text" id="email-to" placeholder="Para (email)..." class="w-full bg-[#050000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded outline-none">
+            <input type="text" id="email-subject" placeholder="Asunto..." class="w-full bg-[#050000] border border-[#ffff00]/30 text-white font-mono text-xs p-2 rounded outline-none">
+            <textarea id="email-body" rows="5" placeholder="Cuerpo del mensaje..." class="w-full bg-[#050000] border border-[#ffff00]/30 text-gray-200 font-mono text-xs p-2 rounded outline-none resize-none custom-scrollbar"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+            <button id="copy-email-btn" class="bg-white/10 border border-white/20 text-white px-3 py-1.5 rounded font-mono text-[10px] hover:bg-white/20 transition-colors"><i class="fa fa-copy mr-1"></i>COPIAR</button>
+            <a id="send-email-mailto" href="#" class="bg-[#ffff00]/20 border border-[#ffff00]/60 text-[#ffff00] px-3 py-1.5 rounded font-mono text-[10px] hover:bg-[#ffff00] hover:text-black transition-colors no-underline"><i class="fa fa-paper-plane mr-1"></i>ABRIR EN CORREO</a>
+        </div>
+    </div>
+
+    <!-- Dual Session Modal -->
+    <div id="dual-modal" class="hidden absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-[#0a0000]/95 border border-purple-500/50 rounded-lg p-6 shadow-[0_0_40px_rgba(168,85,247,0.3)] z-[9999] backdrop-blur-xl w-[95vw] md:w-[460px] flex-col transition-all duration-500 opacity-0 scale-95">
+        <div class="flex justify-between items-center mb-4 border-b border-purple-500/30 pb-2">
+            <h3 class="text-purple-400 font-mono tracking-widest text-[10px] md:text-sm font-bold flex items-center gap-2">
+                <i class="fa fa-headset"></i> SESIÓN DUAL EN LÍNEA
+            </h3>
+            <button id="close-dual-modal-btn" class="text-purple-500 hover:text-white font-bold cursor-pointer bg-transparent border-none outline-none text-base md:text-lg transition-colors">✖</button>
+        </div>
+        <p class="text-gray-300 font-mono text-xs mb-3">Comparte este enlace para iniciar una llamada de voz compartida con Rómulo. Ambos podrán hablar entre sí y dar órdenes diciendo <strong>"Rómulo..."</strong>.</p>
+        <div class="flex gap-2 mb-3">
+            <input type="text" id="dual-link-input" readonly class="flex-1 bg-[#050000] border border-purple-500/30 text-purple-300 font-mono text-xs p-2 rounded outline-none">
+            <button id="copy-dual-btn" class="bg-purple-900/30 border border-purple-500/50 text-purple-400 px-4 rounded hover:bg-purple-500 hover:text-white transition-colors" title="Copiar enlace"><i class="fa fa-copy"></i></button>
+        </div>
+        <div id="dual-modal-status" class="text-[10px] font-mono text-purple-300/80 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>
+            <span>Esperando conexión del invitado...</span>
+        </div>
+    </div>
+
+    <!-- Commands Modal -->
+    <div id="commands-modal" class="hidden absolute top-1/2 left-1/2 md:left-auto md:right-8 transform -translate-x-1/2 md:translate-x-0 -translate-y-1/2 bg-[#0a0000]/95 border border-[#e50914]/50 rounded-lg p-4 md:p-6 shadow-[0_0_30px_rgba(229,9,20,0.3)] z-[9999] backdrop-blur-xl w-[90vw] md:w-96 transition-colors duration-300">
+        <div class="flex justify-between items-center mb-3 border-b border-[#e50914]/30 pb-2 transition-colors duration-300" id="cmd-header-border">
+            <h3 class="text-white font-mono tracking-widest text-[10px] md:text-sm font-bold">■ MATRIZ DE COMANDOS</h3>
+            <button id="close-commands-btn" class="text-[#e50914] hover:text-white font-bold cursor-pointer bg-transparent border-none outline-none text-base md:text-lg transition-colors duration-300">✖</button>
+        </div>
+        <p class="text-[10px] font-mono text-white/50 mb-3">Todos los comandos deben comenzar por <strong class="text-white">"Rómulo ..."</strong></p>
+        <ul id="commands-list" class="text-gray-300 font-mono text-[10px] md:text-xs space-y-2.5 max-h-[55vh] overflow-y-auto pr-2 custom-scrollbar">
+        </ul>
+    </div>
+
+    <!-- Visual Output Modal -->
+    <div id="visual-output-modal" class="hidden absolute top-1/2 left-1/2 md:left-auto md:right-8 transform -translate-x-1/2 md:translate-x-0 -translate-y-1/2 bg-[#0a0000]/95 border border-[#00f5ff]/50 rounded-lg p-4 md:p-6 shadow-[0_0_40px_rgba(0,245,255,0.2)] z-[9999] backdrop-blur-xl w-[95vw] md:w-[450px] max-h-[85vh] flex-col transition-all duration-500 opacity-0 scale-95">
+        <div class="flex justify-between items-center mb-4 border-b border-[#00f5ff]/30 pb-2 transition-colors duration-300" id="visual-header-border">
+            <h3 class="text-[#00f5ff] font-mono tracking-widest text-[10px] md:text-sm font-bold flex items-center gap-2 transition-colors duration-300" id="visual-header-text">
+                <span class="w-1.5 h-1.5 md:w-2 md:h-2 bg-[#00f5ff] rounded-full animate-pulse" id="visual-pulse"></span>
+                VISOR DE RÓMULO
+            </h3>
+            <div class="flex items-center gap-3 md:gap-4">
+                <button id="copy-visual-btn" class="text-[#00f5ff] hover:text-white font-bold cursor-pointer bg-transparent border-none outline-none text-xs md:text-sm transition-colors" title="Copiar texto"><i class="fa fa-copy"></i></button>
+                <button id="close-visual-btn" class="text-[#00f5ff] hover:text-white font-bold cursor-pointer bg-transparent border-none outline-none text-base md:text-lg transition-colors">✖</button>
+            </div>
+        </div>
+        <div id="visual-content" class="text-gray-300 font-sans text-xs md:text-sm flex-1 overflow-y-auto custom-scrollbar pr-2 md:pr-3 prose prose-invert w-full">
+        </div>
+    </div>
+
+    <script src="romulo.js"></script>
+</body>
+</html>
