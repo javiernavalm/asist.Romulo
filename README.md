@@ -139,4 +139,3 @@ Activación: "Rómulo, activar modo dual" (o icono de auriculares).
 - Servir los archivos (romulo.html y romulo.js) desde un servidor local o
   hosting HTTPS (ej. GitHub Pages, Cloudflare Pages o `python -m http.server`)
   para garantizar los permisos de micrófono y WebRTC en Modo Dual.
-================================================================================
